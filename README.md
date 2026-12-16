@@ -313,6 +313,13 @@ methods papers below that apply to your analysis.
 
 ## Acknowledgement
 
+permanovaR owes much to the vegan package (Oksanen et al. 2025). vegan's
+`adonis2()` and `betadisper()` are the benchmarks against which permanovaR's
+one-way PERMANOVA and PERMDISP are tested, using vegan's `dune` data; the
+permutation scheme of `permdisp()` follows `vegan::permutest.betadisper()`;
+and `resemblance()` hands dissimilarity measures it does not implement to
+`vegan::vegdist()`. No vegan code is included in permanovaR.
+
 Parts of the code, tests and documentation were written with the help of
 Claude (Anthropic), an AI assistant. All methods follow the published
 algorithms cited in the documentation, and results are checked against
