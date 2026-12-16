@@ -1,6 +1,6 @@
 Package: permanovaR
 Title: Expected-Mean-Squares PERMANOVA and Related Distance-Based Methods
-Version: 0.1.2
+Version: 0.1.3
 Authors@R: person(c("Miguel", "G."), "Matias", role = c("aut", "cre"),
                   email = "miguel.matias@mncn.csic.es")
 Description: Makes the distance-based methods developed by Marti J. Anderson

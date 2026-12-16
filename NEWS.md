@@ -1,3 +1,24 @@
+# permanovaR 0.1.3
+
+Bug fixes:
+
+* `permanova(method = "reduced")` (the default) gave wrong P-values in
+  unbalanced designs: null terms got P near 1 (Type III interaction:
+  mean P 0.999 instead of 0.5 in simulations). The reduced model was the
+  span of the other terms' partial projections, which in unbalanced
+  designs neither span the reduced model nor are orthogonal. It is now an
+  orthonormal basis of the model columns, made orthogonal to the tested
+  term and the denominator, for Types I, II and III. Permuted pseudo-*F*
+  values now equal a hand-coded Freedman & Lane (1983) test exactly.
+  `pairwise_permanova()` inherits the fix. Balanced designs with
+  restricted (nested or interaction) denominators are unchanged; the
+  PRIMER benchmarks are unchanged.
+* With freely permuted units, the reduced model for a main effect now
+  also fits the terms that contain it, as Freedman & Lane requires;
+  0.1.2 left them in the residuals.
+* `P_param` (in `$aov`, not printed) is now documented as valid only for
+  univariate data.
+
 # permanovaR 0.1.2
 
 Bug fixes:

@@ -174,28 +174,116 @@ permute_integers <- function(n) {
   out
 }
 
-#' Reduced-model Q for a term
+#' Reduced-model basis for a term (Freedman & Lane permutation)
 #'
-#' Fit every term except the tested term and its descendants (nested
-#' children / higher-order relatives). Residualising the denominator
-#' itself makes nested tests too liberal.
+#' Returns an orthonormal basis of the reduced model used to test `term`
+#' by permutation of residuals. Its fitted values are kept fixed and its
+#' residuals are permuted.
 #'
+#' The reduced model is built from the model columns (intercept and the
+#' coded columns of each term, as used by [partition_ss()]), never from
+#' the terms' partial projections: in unbalanced designs those neither
+#' span the reduced model nor are mutually orthogonal.
+#'
+#' Which terms it contains:
+#'
+#' * Every term except the tested one, so that the effects of all other
+#'   terms are removed before permuting. For Type III sums of squares
+#'   this is the usual reduced model.
+#' * When the denominator is a nested or interaction term (restricted
+#'   permutation of its levels as whole units), the denominator and every
+#'   term that contains the tested term are left out as well. Whole units
+#'   of the denominator are exchanged, so the variation among and within
+#'   them must stay in the permuted residuals: fitting it would remove
+#'   the very variation the units carry and make nested tests too liberal
+#'   (Anderson & ter Braak 2003). Any other term in a quasi-*F*
+#'   denominator is also left out.
+#'
+#' Finally the basis is made orthogonal to the projections the pseudo-*F*
+#' is built from (the tested term and its denominator terms). For Type
+#' III this changes nothing. For Types I and II it removes from the
+#' reduced model the part of the tested term that the sequential or
+#' hierarchical SS assign to it, so the reduced model is exactly the
+#' full model minus the tested direction, which is the null hypothesis
+#' of those sums of squares. It also guarantees that the reduced-model
+#' fit has no component in any projection used by [evaluate_f()], so
+#' adding the fit back to the permuted residuals without cross terms
+#' (`fitted + permuted residuals` in G space) gives exactly the same
+#' pseudo-*F* as permuting the residuals of the raw data.
+#'
+#' @param term Tested term.
+#' @param part Output of [partition_ss()].
+#' @param design A `permanova_design`.
+#' @param info The tested term's entry of [construct_pseudo_f()].
+#' @param restricted_units Logical; are levels of the denominator
+#'   permuted as whole units?
 #' @keywords internal
-reduced_Q <- function(term, part, design = NULL) {
-  drop <- term
-  if (!is.null(design)) {
+reduced_Q <- function(term, part, design, info, restricted_units = FALSE) {
+  n <- nrow(part$Q_full)
+  den_terms <- setdiff(names(info$den_terms), "Residual")
+  drop <- c(term, den_terms)
+  if (isTRUE(restricted_units)) {
     drop <- c(drop, containing_terms(term, design))
   }
-  others <- setdiff(names(part$Q), drop)
-  if (!length(others)) {
-    return(matrix(0, nrow(part$Q_full), 0))
+  keep <- setdiff(part$terms, drop)
+  X <- cbind(intercept_matrix(n), cbind_terms(part$X_list, keep))
+  q <- qr(X, tol = 1e-10)
+  Q <- qr.Q(q)[, seq_len(q$rank), drop = FALSE]
+  stat_Q <- c(list(part$Q[[term]]), part$Q[den_terms])
+  stat_Q <- stat_Q[vapply(stat_Q, function(x) !is.null(x) && ncol(x) > 0,
+                          logical(1))]
+  if (length(stat_Q)) {
+    Q <- orthogonalize_to(Q, do.call(cbind, stat_Q))
   }
-  Qs <- part$Q[others]
-  Qs <- Qs[vapply(Qs, ncol, integer(1)) > 0]
-  if (!length(Qs)) {
-    return(matrix(0, nrow(part$Q_full), 0))
+  Q
+}
+
+#' Null-model pieces for permuting one term
+#'
+#' The exchangeable units, the residual and fitted parts of G under the
+#' null model of the chosen `method`, and (for `method = "raw"`) the
+#' strata that permutations stay inside.
+#'
+#' @keywords internal
+term_null_setup <- function(term, G, part, f_info, design, mat,
+                            method = c("reduced", "raw", "full"),
+                            restricted = TRUE) {
+  method <- match.arg(method)
+  units <- permutable_units(term, f_info, design, mat, restricted = restricted)
+  Qred <- switch(
+    method,
+    raw = matrix(0, nrow(G), 0),
+    reduced = reduced_Q(term, part, design, f_info[[term]],
+                        restricted_units = !isTRUE(units$free)),
+    full = part$Q_full
+  )
+  G_use <- if (method == "raw") G else residualise_g(G, Qred)
+  # Reduced model (Freedman & Lane): permuted residuals are added back
+  # to the reduced-model fit. Full model (ter Braak 1992): the statistic
+  # is computed from the permuted full-model residuals alone. Adding the
+  # full-model fit back would put the tested effect into every
+  # permutation, giving P = 1.
+  G_fit <- if (method == "reduced") {
+    fitted_g(G, Qred)
+  } else {
+    matrix(0, nrow(G), ncol(G))
   }
-  do.call(cbind, Qs)
+  # Exact test restricts inside parents. Residual methods already
+  # removed those parents, so extra restriction collapses the F
+  # landscape (81 unique Site F instead of PRIMER's ~9800).
+  stratum <- if (method == "raw") {
+    permutation_stratum(term, design, mat)
+  } else {
+    NULL
+  }
+  list(units = units, G_use = G_use, G_fit = G_fit, stratum = stratum,
+       Q_reduced = Qred)
+}
+
+#' Pseudo-F of one term after applying one permutation
+#' @keywords internal
+permuted_f <- function(setup, perm, part, f_info, term) {
+  evaluate_f(permute_g(setup$G_use, perm) + setup$G_fit, part, f_info[term])
 }
 
 #' Permutation p-values for every term
@@ -225,32 +313,10 @@ permute_terms <- function(G, part, f_info, design, mat,
   }
 
   for (tm in terms) {
-    units <- permutable_units(tm, f_info, design, mat, restricted = restricted)
-    Qred <- switch(
-      method,
-      raw = matrix(0, nrow(G), 0),
-      reduced = reduced_Q(tm, part, design),
-      full = part$Q_full
-    )
-    G_use <- if (method == "raw") G else residualise_g(G, Qred)
-    # Reduced model (Freedman & Lane): permuted residuals are added back
-    # to the reduced-model fit. Full model (ter Braak 1992): the statistic
-    # is computed from the permuted full-model residuals alone. Adding the
-    # full-model fit back would put the tested effect into every
-    # permutation, giving P = 1.
-    G_fit <- if (method == "reduced") {
-      fitted_g(G, Qred)
-    } else {
-      matrix(0, nrow(G), ncol(G))
-    }
-    # Exact test restricts inside parents. Residual methods already
-    # removed those parents, so extra restriction collapses the F
-    # landscape (81 unique Site F instead of PRIMER's ~9800).
-    stratum <- if (method == "raw") {
-      permutation_stratum(tm, design, mat)
-    } else {
-      NULL
-    }
+    setup <- term_null_setup(tm, G, part, f_info, design, mat,
+                             method = method, restricted = restricted)
+    units <- setup$units
+    stratum <- setup$stratum
     n_u <- if (isTRUE(units$free)) nrow(G) else nlevels(droplevels(as.factor(units$id)))
     if (!isTRUE(units$free) && !equal_unit_sizes(units$id)) {
       warning("Term '", tm, "': the units being permuted (levels of '",
@@ -264,11 +330,7 @@ permute_terms <- function(G, part, f_info, design, mat,
       n_eval <- length(perms)
       Fcol <- numeric(n_eval)
       for (b in seq_len(n_eval)) {
-        Gp <- permute_g(G_use, perms[[b]])
-        if (method != "raw") {
-          Gp <- Gp + G_fit
-        }
-        Fcol[b] <- evaluate_f(Gp, part, f_info[tm])
+        Fcol[b] <- permuted_f(setup, perms[[b]], part, f_info, tm)
       }
       if (n_eval <= nperm) {
         Fperm[seq_len(n_eval), tm] <- Fcol
@@ -291,11 +353,7 @@ permute_terms <- function(G, part, f_info, design, mat,
       } else {
         shuffle_units(units$id, within = stratum)
       }
-      Gp <- permute_g(G_use, perm)
-      if (method != "raw") {
-        Gp <- Gp + G_fit
-      }
-      Fperm[b, tm] <- evaluate_f(Gp, part, f_info[tm])
+      Fperm[b, tm] <- permuted_f(setup, perm, part, f_info, tm)
     }
     unique_perms[tm] <- length(unique(round(Fperm[, tm], 8)))
     obs <- Fobs[[tm]]

@@ -255,7 +255,7 @@ the PERMANOVA+ default.
 
 | `method` | Implementation | Source |
 |----------|----------------|--------|
-| `"reduced"` (default) | Residualise **G** under every term except the tested term and its nested descendants (Freedman & Lane 1983; Anderson & ter Braak 2003, recommendation (c)); then shuffle the denominator units of those residuals | Freedman & Lane 1983; Anderson & ter Braak 2003 |
+| `"reduced"` (default) | Residualise **G** under the reduced model (every term except the tested one; see below) (Freedman & Lane 1983; Anderson & ter Braak 2003, recommendation (c)); then shuffle the denominator units of those residuals | Freedman & Lane 1983; Anderson & ter Braak 2003 |
 | `"raw"` | Exact test: shuffle the same units **inside** parent levels; no residualisation | Anderson & ter Braak 2003 |
 | `"full"` | Residualise under the fitted (full) model, shuffle, and compute *F* from the permuted residuals alone | ter Braak 1992; Anderson & ter Braak 2003 |
 
@@ -278,9 +278,26 @@ every permutation is a true rearrangement of the samples, and a warning
 says so. Exact enumeration is used only when all blocks are the same
 size.
 
-The reduced-model projector drops the tested term **and** terms that
-contain it. Residualising the denominator itself makes nested tests
-too liberal.
+The reduced model is built from the model columns (intercept and every
+term other than the tested one), as an orthonormal basis \(\mathbf{Q}\),
+which is then made orthogonal to the tested term's projection and to the
+denominator's. For Type III this changes nothing; for Types I and II it
+makes the reduced model the full model minus the tested direction, so no
+nuisance effect is left in the residuals in unbalanced designs. Because
+\(\mathbf{Q}\) is orthogonal to every projection the pseudo-*F* uses,
+the fit × residual cross terms dropped by working in **G** space do not
+change *F*.
+
+When the denominator is a nested or interaction term, whole units are
+exchanged; the reduced model then also leaves out the denominator and
+the terms that contain the tested one, because residualising them makes
+nested tests too liberal. Other terms in a quasi-*F* denominator are
+also left out.
+
+Up to version 0.1.2 the reduced model was the span of the other terms'
+*partial* projections. In unbalanced designs those neither span the
+reduced model nor are orthogonal to each other, so null terms got
+*P* near 1. Balanced designs were not affected.
 
 ### 8.3 *P*-value and unique permutations
 
@@ -309,9 +326,10 @@ Anderson & Robinson (2003): a ratio of weighted sums of
 the positive eigenvalues of the denominator's sum-of-squares matrix
 (the residual, or the term named by the EMS). Quasi-*F* tests have no
 single denominator and get no Monte Carlo *P*. Parametric *P*-values
-(`parametric_p`) are ordinary tabled *F* probabilities and are
-reported only as a diagnostic; they are not the primary inference
-(Anderson 2001a).
+(`parametric_p`, column `P_param` of `fit$aov`, not printed) are
+ordinary tabled *F* probabilities. They are valid only for a single
+response variable with normal errors (a univariate Euclidean analysis),
+and are kept as a diagnostic, not as an inference (Anderson 2001a).
 
 ---
 

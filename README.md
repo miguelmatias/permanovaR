@@ -233,14 +233,14 @@ compiler or extra tools are needed. In R:
 install.packages("remotes")
 
 # 2. Install the current release of permanovaR, with its vignettes
-remotes::install_github("miguelmatias/permanovaR@v0.1.2",
+remotes::install_github("miguelmatias/permanovaR@v0.1.3",
                         build_vignettes = TRUE)
 
 # 3. Load it
 library(permanovaR)
 ```
 
-To install the latest development version instead, leave out `@v0.1.2`.
+To install the latest development version instead, leave out `@v0.1.3`.
 Building the vignettes needs the `knitr` and `rmarkdown` packages; if you
 don't need them, leave out `build_vignettes = TRUE`. Comparisons with
 `adonis2()` in the examples and vignettes use the

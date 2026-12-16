@@ -84,7 +84,11 @@ asymptotic permutation distribution.}
 }
 \value{
 An object of class \code{permanovaR} with ANOVA table, EMS,
-pseudo-F construction and components of variation.
+pseudo-F construction and components of variation. The table
+(\verb{$aov}) also holds \code{P_param}, the tabled-F probability of each
+pseudo-F. It is valid only for univariate data with normal errors
+(Euclidean distance on one variable), is not printed, and should not
+be used for multivariate data.
 }
 \description{
 Partition a resemblance matrix according to a fixed, random, nested

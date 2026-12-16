@@ -87,7 +87,11 @@
 #' @param seed Optional random seed.
 #' @param ... Ignored.
 #' @return An object of class `permanovaR` with ANOVA table, EMS,
-#'   pseudo-F construction and components of variation.
+#'   pseudo-F construction and components of variation. The table
+#'   (`$aov`) also holds `P_param`, the tabled-F probability of each
+#'   pseudo-F. It is valid only for univariate data with normal errors
+#'   (Euclidean distance on one variable), is not printed, and should not
+#'   be used for multivariate data.
 #' @references
 #' Anderson, M. J. (2001a) A new method for non-parametric multivariate
 #' analysis of variance. *Austral Ecology* **26**, 32–46.

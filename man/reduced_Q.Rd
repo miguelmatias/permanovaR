@@ -2,13 +2,58 @@
 % Please edit documentation in R/permute.R
 \name{reduced_Q}
 \alias{reduced_Q}
-\title{Reduced-model Q for a term}
+\title{Reduced-model basis for a term (Freedman & Lane permutation)}
 \usage{
-reduced_Q(term, part, design = NULL)
+reduced_Q(term, part, design, info, restricted_units = FALSE)
+}
+\arguments{
+\item{term}{Tested term.}
+
+\item{part}{Output of \code{\link[=partition_ss]{partition_ss()}}.}
+
+\item{design}{A \code{permanova_design}.}
+
+\item{info}{The tested term's entry of \code{\link[=construct_pseudo_f]{construct_pseudo_f()}}.}
+
+\item{restricted_units}{Logical; are levels of the denominator
+permuted as whole units?}
 }
 \description{
-Fit every term except the tested term and its descendants (nested
-children / higher-order relatives). Residualising the denominator
-itself makes nested tests too liberal.
+Returns an orthonormal basis of the reduced model used to test \code{term}
+by permutation of residuals. Its fitted values are kept fixed and its
+residuals are permuted.
+}
+\details{
+The reduced model is built from the model columns (intercept and the
+coded columns of each term, as used by \code{\link[=partition_ss]{partition_ss()}}), never from
+the terms' partial projections: in unbalanced designs those neither
+span the reduced model nor are mutually orthogonal.
+
+Which terms it contains:
+\itemize{
+\item Every term except the tested one, so that the effects of all other
+terms are removed before permuting. For Type III sums of squares
+this is the usual reduced model.
+\item When the denominator is a nested or interaction term (restricted
+permutation of its levels as whole units), the denominator and every
+term that contains the tested term are left out as well. Whole units
+of the denominator are exchanged, so the variation among and within
+them must stay in the permuted residuals: fitting it would remove
+the very variation the units carry and make nested tests too liberal
+(Anderson & ter Braak 2003). Any other term in a quasi-\emph{F}
+denominator is also left out.
+}
+
+Finally the basis is made orthogonal to the projections the pseudo-\emph{F}
+is built from (the tested term and its denominator terms). For Type
+III this changes nothing. For Types I and II it removes from the
+reduced model the part of the tested term that the sequential or
+hierarchical SS assign to it, so the reduced model is exactly the
+full model minus the tested direction, which is the null hypothesis
+of those sums of squares. It also guarantees that the reduced-model
+fit has no component in any projection used by \code{\link[=evaluate_f]{evaluate_f()}}, so
+adding the fit back to the permuted residuals without cross terms
+(\verb{fitted + permuted residuals} in G space) gives exactly the same
+pseudo-\emph{F} as permuting the residuals of the raw data.
 }
 \keyword{internal}
