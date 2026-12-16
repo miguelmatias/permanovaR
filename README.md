@@ -225,10 +225,30 @@ The test suite checks results against:
 
 ## Installation
 
+permanovaR is installed from GitHub. It is written entirely in R, so no
+compiler or extra tools are needed. In R:
+
 ```r
-# install.packages("remotes")
-remotes::install_github("miguelmatias/permanovaR")
+# 1. Install the 'remotes' package (once)
+install.packages("remotes")
+
+# 2. Install the current release of permanovaR, with its vignettes
+remotes::install_github("miguelmatias/permanovaR@v0.1.2",
+                        build_vignettes = TRUE)
+
+# 3. Load it
+library(permanovaR)
 ```
+
+To install the latest development version instead, leave out `@v0.1.2`.
+Building the vignettes needs the `knitr` and `rmarkdown` packages; if you
+don't need them, leave out `build_vignettes = TRUE`. Comparisons with
+`adonis2()` in the examples and vignettes use the
+[vegan](https://CRAN.R-project.org/package=vegan) package, which you can
+install with `install.packages("vegan")`.
+
+Releases are listed on the
+[releases page](https://github.com/miguelmatias/permanovaR/releases).
 
 The vignettes explain the methods and how each one is implemented:
 

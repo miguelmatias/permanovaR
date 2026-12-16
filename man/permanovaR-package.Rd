@@ -20,7 +20,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Miguel G. Matias \email{miguel@localhost}
+\strong{Maintainer}: Miguel G. Matias \email{miguel.matias@mncn.csic.es}
 
 }
 \keyword{internal}
