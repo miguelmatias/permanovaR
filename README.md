@@ -1,82 +1,94 @@
 # permanovaR
 
-An open-source R implementation of PERMANOVA and the related distance-based
-methods developed by Marti J. Anderson and colleagues: PERMDISP, PCO, DISTLM,
-dbRDA and CAP. Each term is tested against the denominator given by its
-expected mean squares, so random, nested and mixed designs are analysed the
-way the methods' authors describe.
+An open-source R implementation of PERMANOVA (Anderson 2001; McArdle &
+Anderson 2001) and related distance-based methods: PERMDISP (Anderson 2006),
+PCO, DISTLM, dbRDA (Legendre & Anderson 1999; McArdle & Anderson 2001) and
+CAP (Anderson & Willis 2003). Each term is tested against the denominator
+given by its expected mean squares, permuting the units that denominator
+names (Anderson & ter Braak 2003), so random, nested and mixed designs are
+analysed as the original papers describe.
 
 ## Credit
 
-PERMANOVA and the family of methods around it are the work of Marti J.
-Anderson and her co-authors. The theory, the test statistics, the rules for
-building pseudo-*F* ratios from expected mean squares and the permutation
-strategies were all developed and published by them (see
-[Key references](#key-references)). Their reference implementation is
-PERMANOVA+ for PRIMER, and its manual (Anderson, Gorley & Clarke 2008) remains
-the most complete guide to using these methods well.
+The methods implemented here were developed in the papers listed under
+[Key references](#key-references). permanovaR is an independent
+implementation written from those papers and from the PERMANOVA+ manual
+(Anderson, Gorley & Clarke 2008); it is not affiliated with PRIMER-e. If you
+use permanovaR, please cite the original papers for the analyses you report,
+as well as the package.
 
-permanovaR is an independent re-implementation written from those published
-papers and the manual. It is not affiliated with or endorsed by PRIMER-e or by
-the authors of the methods. All credit for the methods belongs to their
-authors: if you use permanovaR, please cite the original papers for the
-analyses you report, as well as the package.
+## What permanovaR adds
+
+In R, PERMANOVA is usually run with `vegan::adonis2()` (Oksanen et al. 2025),
+directly or through packages built on it (see
+[Related software](#related-software)). `adonis2()` tests every term over the
+residual mean square. That is the right test for one-way designs and for
+designs whose terms are all fixed. When a design has random or nested
+factors, however, the denominator for a term is the mean square of another
+term, given by the expected mean squares, and the units to permute are the
+levels of that term (Anderson 2001; Anderson & ter Braak 2003). The
+difference is in the choice of denominator, not in the accuracy of the
+computation: both packages compute the same sums of squares and exact
+permutation *P*-values for the test they perform.
+
+permanovaR builds each term's pseudo-*F* from the expected mean squares,
+permutes the units its denominator names, and prints the expected mean
+squares and how each pseudo-*F* was built, so the test can be checked. It
+also estimates components of variation from the expected mean squares. It
+accepts distances from `vegan::vegdist()` and gives the same sums of squares
+and pseudo-*F* as `adonis2()` wherever the design calls for the same test;
+the test suite checks this.
+
+### Example: a nested design
+
+The synthetic dataset `dummy_nested`, included in the package, has four
+random locations, two sites per location, two areas per site and five
+replicates per area. Location varies only among sites, so it must be tested
+over Site(Location), with 4 degrees of freedom, not over the residual
+variation among the 80 replicates:
+
+```r
+library(permanovaR)
+library(vegan)
+data(dummy_nested)
+D <- resemblance(dummy_nested$counts, method = "jaccard", percent = TRUE)
+adonis2(D ~ Location/Site/Area, data = dummy_nested$meta, by = "terms")
+```
+
+| Term | `adonis2()`: denominator | Pseudo-*F* | permanovaR: denominator | Pseudo-*F* |
+|---|---|---|---|---|
+| Location | Residual (64 df) | 59.97 | Site(Location) (4 df) | 2.29 |
+| Site(Location) | Residual (64 df) | 26.18 | Area(Site(Location)) (8 df) | 3.23 |
+| Area(Site(Location)) | Residual (64 df) | 8.11 | Residual (64 df) | 8.11 |
+
+The sums of squares are identical; only the tests differ. Testing Location
+and Site over the residual treats replicates as independent observations of
+those factors (pseudoreplication; Hurlbert 1984), which inflates *F* and
+makes *P*-values for the higher levels of the design far too small.
+Restricting `adonis2()` permutations to whole sites with `permute::how()`
+gives an approximately valid *P*-value for Location in this case, but it must
+be set up by hand for each term, and its *F* (19.5) is still not the ratio
+the design calls for. The full permanovaR analysis of this dataset is shown
+[below](#reproducing-a-permanova-analysis).
 
 ## Who is this for?
 
-### If you use PRIMER and PERMANOVA+
-
-PRIMER remains the reference implementation, and it offers much that
-permanovaR does not, including a graphical interface and routines such as
-nMDS, CLUSTER, SIMPER and BEST. permanovaR may be useful to you as a
-complement:
-
-- to run the same PERMANOVA, PERMDISP or DISTLM analysis inside an R script,
-  next to data cleaning, models and figures, so that the whole analysis can be
-  re-run from code;
-- to share an analysis with co-authors, reviewers or students who do not have
-  PRIMER;
-- to check a result independently.
-
-The [settings table](#reproducing-a-permanova-analysis) below maps the
-options in the PERMANOVA dialog to permanovaR arguments. If a result differs
-from PRIMER for the same data and settings, please treat PRIMER as the
-reference and [open an issue](https://github.com/miguelmatias/permanovaR/issues).
-
 ### If you analyse data in R
 
-The [vegan](https://CRAN.R-project.org/package=vegan) package, built by Jari
-Oksanen, Gavin Simpson and many co-authors over more than two decades, is
-the foundation of multivariate community ecology in R, and permanovaR rests
-on the conventions it established. Its `adonis2()` is how most R users first
-meet PERMANOVA, and it is exactly the right tool for many analyses: one-way
-designs, and designs in which every term is properly tested over the
-residual. vegan's support for restricted permutations, through `strata` and
-`permute::how()`, also covers many blocked and repeated-measures layouts.
-
-permanovaR adds one thing to that toolkit. For designs with random, nested
-or mixed factors, it builds each term's pseudo-*F* from the expected mean
-squares, as Anderson describes, so that, for example, Location is tested
-over Site(Location) with whole sites as the units that are permuted. It
-prints the expected mean squares and how each pseudo-*F* was built, so the
-test can be checked. It accepts distances from `vegan::vegdist()`, and the
-two packages give the same sums of squares and pseudo-*F* wherever the
-design calls for the same test; the test suite checks this.
-
-permanovaR also reports components of variation estimated from the
-expected mean squares, as PERMANOVA+ does.
+permanovaR is for designs with random, nested or mixed factors, where each
+term needs its own denominator. For one-way designs and designs in which
+every term is properly tested over the residual, `adonis2()` gives the same
+test; vegan's restricted permutations, through `strata` and
+`permute::how()`, also cover many blocked and repeated-measures layouts.
+permanovaR works with vegan: it accepts `vegdist()` distances, and its
+results can be passed to the rest of an R analysis.
 
 ### If you are a student or teach these methods
 
 permanovaR is free and open source (MIT licence), so that these methods can
 be taught, learned and reproduced in an R script alongside the rest of an
 analysis. The [worked example](#reproducing-a-permanova-analysis) reproduces
-a published PERMANOVA+ table.
-
-The best way to learn the methods themselves is still to read Anderson's
-papers, the PERMANOVA+ manual (Anderson, Gorley & Clarke 2008) and her guide
-*Should I use PRIMER or R?* (Anderson 2024). This package implements what
-they describe; it does not replace them.
+a PERMANOVA+ table.
 
 ### If you are an author of these methods, or develop related software
 
@@ -84,25 +96,12 @@ Corrections are very welcome. If anything here misrepresents the methods,
 their authors or related software, or does not behave as the published
 methods specify, please
 [open an issue](https://github.com/miguelmatias/permanovaR/issues) and it
-will be corrected. permanovaR is meant to complement PRIMER and vegan, and
+will be corrected. The [settings table](#reproducing-a-permanova-analysis)
+below maps the options in the PERMANOVA+ dialog to permanovaR arguments; if
+a result differs from PERMANOVA+ for the same data and settings, please
+open an issue too. permanovaR is meant to complement PRIMER and vegan, and
 contributions that would be better placed in either are welcome to move
 there.
-
-## Why this package exists
-
-PERMANOVA was developed by Marti J. Anderson, and PERMANOVA+ for PRIMER is
-its reference implementation. In R, vegan brought distance-based
-multivariate analysis to a generation of ecologists. In her guide
-[*Should I use PRIMER or R? Use both! They are good at different things*](https://learninghub.primer-e.com/books/should-i-use-primer-or-r)
-(Anderson 2024), Anderson explains how the two programs differ for designs
-with random or nested factors, where the pseudo-*F* denominator and the
-units to permute follow from the expected mean squares, and she encourages
-analysts to use both.
-
-permanovaR is offered in that spirit: a small bridge that brings the
-expected-mean-squares tests she describes into R workflows built on vegan,
-checked against published PERMANOVA+ output. It is a complement to both
-programs, not a substitute for either.
 
 ## Reproducing a PERMANOVA analysis
 
@@ -123,10 +122,9 @@ The PERMANOVA dialog in PRIMER and the arguments of `permanova()`:
 | PERMDISP | `permdisp(D, groups)` |
 
 The package includes two synthetic communities built for checking results
-against PRIMER. `dummy_nested` is a fully nested random design (four
-locations, two sites per location, two areas per site, five replicates per
-area). The author analysed it in PRIMER 6 with the PERMANOVA+ 1.0.1 add-on,
-and permanovaR reproduces that table:
+against PERMANOVA+. The author analysed `dummy_nested` (the nested design
+above) in PRIMER 6 with the PERMANOVA+ 1.0.1 add-on, and permanovaR
+reproduces that table:
 
 ```r
 library(permanovaR)
@@ -162,8 +160,6 @@ because the permutations are random.
 The PRIMER-importable files for both synthetic datasets are in
 `inst/extdata` (`dummy_nested.txt`, `dummy_nestedenv.txt`, `dummy_mixed.txt`,
 `dummy_mixedenv.txt`), so anyone with PRIMER can rerun the comparison.
-Anderson's guide works through a real nested example with the same design;
-its data are distributed with PERMANOVA+ and are not included here.
 
 ## What it provides
 
@@ -186,16 +182,31 @@ its data are distributed with PERMANOVA+ and are not included here.
 
 ## Related software
 
-- **PERMANOVA+ for PRIMER** (Anderson, Gorley & Clarke 2008): the reference
-  implementation of these methods, within the PRIMER suite, which also
+- **PERMANOVA+ for PRIMER** (Anderson, Gorley & Clarke 2008): a commercial
+  implementation of these methods within the PRIMER suite, which also
   provides nMDS, CLUSTER, SIMPER, BEST and much more, with a graphical
   interface.
-- **[vegan](https://CRAN.R-project.org/package=vegan)** (Oksanen et al.):
+- **[vegan](https://CRAN.R-project.org/package=vegan)** (Oksanen et al. 2025):
   `adonis2()`, `betadisper()`, `dbrda()`, `capscale()`, `vegdist()` and a
   wide range of ordination and diversity methods. permanovaR's one-way
   PERMANOVA and its PERMDISP are tested against vegan.
-- **[permute](https://CRAN.R-project.org/package=permute)** (Simpson):
+- **[permute](https://CRAN.R-project.org/package=permute)** (Simpson 2025):
   restricted permutation designs, used by vegan.
+
+Other R packages run PERMANOVA too, mostly through `adonis2()`:
+
+- **[BiodiversityR](https://CRAN.R-project.org/package=BiodiversityR)**
+  (Kindt & Coe 2005): `nested.npmanova()` handles one main factor with one
+  nested factor. It tests the main factor over the nested factor, permuting
+  whole nested units, which is the same test permanovaR uses for that
+  design; it does not cover more factors.
+- **[LDM](https://github.com/yijuanhu/LDM)** (Hu & Satten 2020):
+  `permanovaFL()` is its own implementation, not built on `adonis2()`. It
+  adjusts for covariates by Freedman–Lane permutation and can permute whole
+  clusters, but does not build denominators from expected mean squares.
+- **[readyomics](https://CRAN.R-project.org/package=readyomics)**
+  (Martinez-Gili 2026): `permanova()` wraps `adonis2()` and
+  `permute::shuffleSet()`, testing terms jointly or one at a time.
 
 ## Validation
 
@@ -280,11 +291,25 @@ methods papers below that apply to your analysis.
 - Legendre, P. & Anderson, M. J. (1999). Distance-based redundancy analysis:
   testing multispecies responses in multifactorial ecological experiments.
   *Ecological Monographs* 69, 1–24.
-- Anderson, M. J. (2024). *Should I use PRIMER or R? Use both! They are good
-  at different things.* PRIMER-e Learning Hub.
-  <https://learninghub.primer-e.com/books/should-i-use-primer-or-r>
 - Anderson, M. J., Gorley, R. N. & Clarke, K. R. (2008). *PERMANOVA+ for
   PRIMER: Guide to Software and Statistical Methods*. PRIMER-E, Plymouth, UK.
+- Hu, Y.-J. & Satten, G. A. (2020). Testing hypotheses about the microbiome
+  using the linear decomposition model (LDM). *Bioinformatics* 36,
+  4106–4115.
+- Hurlbert, S. H. (1984). Pseudoreplication and the design of ecological
+  field experiments. *Ecological Monographs* 54, 187–211.
+- Kindt, R. & Coe, R. (2005). *Tree Diversity Analysis: A Manual and Software
+  for Common Statistical Methods for Ecological and Biodiversity Studies*.
+  World Agroforestry Centre (ICRAF), Nairobi.
+- Martinez-Gili, L. (2026). *readyomics: Ready-to-Use Omics Formatting,
+  Analysis, and Visualization Pipeline*. R package version 0.2.1.
+  <https://CRAN.R-project.org/package=readyomics>
+- Oksanen, J., Simpson, G. L., Blanchet, F. G., et al. (2025). *vegan:
+  Community Ecology Package*. R package version 2.7-1.
+  <https://doi.org/10.32614/CRAN.package.vegan>
+- Simpson, G. L. (2025). *permute: Functions for Generating Restricted
+  Permutations of Data*. R package version 0.9-8.
+  <https://doi.org/10.32614/CRAN.package.permute>
 
 ## Acknowledgement
 
