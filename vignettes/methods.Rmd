@@ -434,9 +434,13 @@ Anderson & Willis (2003): PCO of the resemblance, then either
 The number of axes *m*, when not supplied, is chosen by leave-one-out
 allocation success (discriminant) or by the first canonical correlation
 (CCorA), searching \(m = 1,\ldots,m_\mathrm{max}\)
-(Anderson & Willis 2003). The trace statistic
-\(\mathrm{tr}(\mathbf{W}^{-1}\mathbf{B})\) (or \(\sum r_i^2\) for
-CCorA) is tested by permuting group labels (or predictor rows).
+(Anderson & Willis 2003). The trace statistic is the sum of the squared
+canonical correlations, \(\sum \delta_i^2\), between the *m* axes and
+the group indicators (or the predictors); it lies between 0 and the
+number of canonical axes, and is tested by permuting group labels (or
+predictor rows). Up to version 0.1.3 discriminant CAP reported
+\(\mathrm{tr}(\mathbf{W}^{-1}\mathbf{B}) = \sum \delta_i^2/(1-\delta_i^2)\)
+instead.
 
 Despite the similar name, `vegan::capscale` (constrained analysis of
 principal coordinates) is a form of dbRDA; when citing, it helps to name

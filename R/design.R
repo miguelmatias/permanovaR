@@ -4,6 +4,9 @@
 #' @param nested_in Character vector of parent factor names, or `NULL`
 #'   for a crossed factor.
 #' @return An object of class `factor_spec`.
+#' @examples
+#' factor_spec("fixed")
+#' factor_spec("random", nested_in = "Location")
 #' @export
 factor_spec <- function(type = c("fixed", "random"), nested_in = NULL) {
   type <- match.arg(type)
@@ -17,6 +20,15 @@ factor_spec <- function(type = c("fixed", "random"), nested_in = NULL) {
 #' Specify a quantitative covariate
 #'
 #' @return An object of class `covariate_spec`.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' set.seed(1)
+#' meta <- sim_nested$meta
+#' meta$depth <- rnorm(nrow(meta))
+#' des <- permanova_design(depth = covariate_spec(),
+#'                         Location = factor_spec("fixed"))
+#' permanova(D, meta, des, ss_type = 1, permutations = 199, seed = 1)
 #' @export
 covariate_spec <- function() {
   structure(list(kind = "covariate", type = "fixed", nested_in = NULL),
@@ -546,6 +558,13 @@ cbind_terms <- function(X_list, include = NULL) {
 #' @param drop Character vector of term labels to remove from the model
 #'   (their SS is left unpartitioned, i.e. absorbed into Residual).
 #' @return The modified design.
+#' @examples
+#' des <- permanova_design(
+#'   Location = factor_spec("random"),
+#'   Site     = factor_spec("random", nested_in = "Location"),
+#'   Area     = factor_spec("random", nested_in = "Site")
+#' )
+#' pool_terms(des, "Area(Site(Location))")
 #' @export
 pool_terms <- function(design, drop) {
   stopifnot(inherits(design, "permanova_design"))

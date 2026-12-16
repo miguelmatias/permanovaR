@@ -22,18 +22,15 @@ permutations (`strata`, `permute::how()`) handle many blocked layouts.
 
 In designs with random or nested factors, the expected mean squares (EMS)
 name both the denominator of each pseudo-*F* and the units that may be
-permuted (Anderson 2001a,b; Anderson & ter Braak 2003). Marti Anderson
-works through an example in her guide
-[*Should I use PRIMER or R? Use both!*](https://learninghub.primer-e.com/books/should-i-use-primer-or-r):
-a nested random design in which Location is tested over Site(Location).
-The sums of squares are the same in both programs; the test of Location
+permuted (Anderson 2001a,b; Anderson & ter Braak 2003). In a nested random
+design, for example, Location is tested over Site(Location), not over the
+residual. The sums of squares are the same either way; the test of Location
 differs because its denominator does.
 
-`permanovaR` implements that EMS approach, and the other methods described
-in the PERMANOVA+ manual (PERMDISP, PCO, DISTLM, dbRDA, CAP), from the
-published papers, so that they can be used in R alongside vegan. The
-methods are Anderson's; their reference implementation remains PERMANOVA+
-for PRIMER (Anderson, Gorley & Clarke 2008).
+`permanovaR` implements that EMS approach, and PERMDISP, PCO, DISTLM, dbRDA
+and CAP, from the published papers, so that they can be used in R alongside
+vegan. Analysis options follow those of PERMANOVA+ for PRIMER (Anderson,
+Gorley & Clarke 2008), so that results can be compared.
 
 # A one-way design: the same test in both packages
 

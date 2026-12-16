@@ -36,3 +36,11 @@ Compare levels of a factor, optionally within each cell of one or
 more other factors (the usual follow-up when an interaction is
 significant).
 }
+\examples{
+data(dummy_mixed)
+D <- resemblance(dummy_mixed$counts, method = "jaccard", percent = TRUE)
+fit <- permanova(D, dummy_mixed$meta, ~ Treatment * Location,
+                 random = "Location", permutations = 199, seed = 1)
+pairwise_permanova(fit, "Treatment", within = "Location",
+                   permutations = 199)
+}

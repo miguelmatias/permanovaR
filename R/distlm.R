@@ -16,6 +16,12 @@
 #' @param method_dist,binary,percent Passed to [resemblance()].
 #' @param seed Optional seed.
 #' @return An object of class `msdistlm`.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' set.seed(1)
+#' env <- data.frame(depth = rnorm(80), temp = rnorm(80))
+#' distlm(D, env, selection = "forward", permutations = 199, seed = 1)
 #' @export
 distlm <- function(x, data, formula = NULL,
                    selection = c("none", "forward", "backward",

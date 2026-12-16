@@ -15,3 +15,8 @@ The trace of the Gower-centred matrix.
 \description{
 Total sum of squares in resemblance space
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+ss_total(D)
+}

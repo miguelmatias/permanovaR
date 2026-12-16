@@ -18,6 +18,10 @@
 #' @references
 #' Anderson, M. J. (2006) Distance-based tests for homogeneity of
 #' multivariate dispersions. *Biometrics* **62**, 245–253.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' permdisp(D, sim_nested$meta$Location, permutations = 199, seed = 1)
 #' @export
 permdisp <- function(x, groups, type = c("centroid", "median"),
                      permutations = 999, pairwise = FALSE,

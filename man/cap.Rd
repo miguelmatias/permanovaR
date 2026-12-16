@@ -38,7 +38,10 @@ correlation CAP.}
 \item{seed}{Optional seed.}
 }
 \value{
-An object of class \code{mscap}.
+An object of class \code{mscap}, including \code{canonical_cor} (the
+canonical correlations \eqn{\delta}) and \code{trace}, the trace statistic
+\eqn{\sum \delta^2} of Anderson & Willis (2003), with its permutation
+P-value \code{p}.
 }
 \description{
 Anderson & Willis (2003) CAP: PCO followed by linear discriminant
@@ -52,6 +55,13 @@ Despite the similar name, \code{\link[vegan:dbrda]{vegan::capscale()}} (constrai
 principal coordinates) is a form of distance-based RDA, which is
 available here as \code{\link[=dbrda_fit]{dbrda_fit()}}; CAP is the method of Anderson & Willis
 (2003).
+}
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+fit <- cap(D, groups = sim_nested$meta$Location, permutations = 199,
+           seed = 1)
+fit
 }
 \references{
 Anderson, M. J. and Willis, T. J. (2003) Canonical analysis of

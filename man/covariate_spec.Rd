@@ -12,3 +12,13 @@ An object of class \code{covariate_spec}.
 \description{
 Specify a quantitative covariate
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+set.seed(1)
+meta <- sim_nested$meta
+meta$depth <- rnorm(nrow(meta))
+des <- permanova_design(depth = covariate_spec(),
+                        Location = factor_spec("fixed"))
+permanova(D, meta, des, ss_type = 1, permutations = 199, seed = 1)
+}

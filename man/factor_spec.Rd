@@ -18,3 +18,7 @@ An object of class \code{factor_spec}.
 \description{
 Specify a factor in a PERMANOVA design
 }
+\examples{
+factor_spec("fixed")
+factor_spec("random", nested_in = "Location")
+}

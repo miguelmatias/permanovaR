@@ -142,8 +142,13 @@ print.mscap <- function(x, digits = 4, ...) {
     cat(sprintf("Leave-one-out allocation success = %.1f%%\n",
                 100 * x$allocation$correct))
   }
+  if (!is.null(x$canonical_cor)) {
+    cat("Squared canonical correlations: ",
+        paste(formatC(x$canonical_cor^2, digits = digits, format = "f"),
+              collapse = "  "), "\n", sep = "")
+  }
   if (!is.null(x$trace)) {
-    cat(sprintf("Trace statistic = %.4f   P(perm) = %s\n",
+    cat(sprintf("Trace statistic (sum of squared canonical correlations) = %.4f   P(perm) = %s\n",
                 x$trace, format_p(x$p)))
   }
   if (!is.null(x$confusion)) {

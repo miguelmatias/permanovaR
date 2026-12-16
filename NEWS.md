@@ -1,3 +1,21 @@
+# permanovaR 0.1.4
+
+Preparation for CRAN.
+
+* Every exported function now has a runnable example.
+* `dbrda_fit()`: when given a `distlm()` fit, the biplot had an extra row
+  of `NA`s for the intercept (with a warning). Constant columns are now
+  dropped by value, not by name.
+* `cap()`: the discriminant trace statistic was the Hotelling–Lawley
+  trace, Σδ²/(1 − δ²), not the CAP trace
+  Σδ² of Anderson & Willis (2003), and became extremely
+  large when groups separated perfectly. It is now Σδ², the
+  squared canonical correlations are returned (`canonical_cor`) and
+  printed, and the permutation P-value is computed from the same
+  statistic. Canonical-correlation CAP was already correct.
+* DESCRIPTION and the `ems-designs` vignette cite the methods papers, with
+  DOIs, instead of naming people.
+
 # permanovaR 0.1.3
 
 Bug fixes:

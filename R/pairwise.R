@@ -12,6 +12,13 @@
 #' @param ... Further arguments passed to [permanova()] when `object`
 #'   is not already a fit.
 #' @return An object of class `mspairwise`.
+#' @examples
+#' data(dummy_mixed)
+#' D <- resemblance(dummy_mixed$counts, method = "jaccard", percent = TRUE)
+#' fit <- permanova(D, dummy_mixed$meta, ~ Treatment * Location,
+#'                  random = "Location", permutations = 199, seed = 1)
+#' pairwise_permanova(fit, "Treatment", within = "Location",
+#'                    permutations = 199)
 #' @export
 pairwise_permanova <- function(object, factor, within = NULL,
                                permutations = NULL,

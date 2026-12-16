@@ -30,3 +30,10 @@ Eigen-analysis of the fitted Gower cloud from a DISTLM (or any
 linear predictor matrix). This is the constrained ordination that
 belongs with \code{\link[=distlm]{distlm()}}; it is not Anderson–Willis CAP.
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+set.seed(1)
+env <- data.frame(depth = rnorm(80), temp = rnorm(80))
+dbrda_fit(distlm(D, env, permutations = 0))
+}

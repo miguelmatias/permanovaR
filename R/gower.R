@@ -11,6 +11,11 @@
 #' McArdle, B. H. and Anderson, M. J. (2001) Fitting multivariate models
 #' to community data: a comment on distance-based redundancy analysis.
 #' *Ecology* **82**, 290–297.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' G <- gower_matrix(D)
+#' dim(G)
 #' @export
 gower_matrix <- function(d) {
   D <- as_dist_matrix(d)
@@ -28,6 +33,10 @@ gower_matrix <- function(d) {
 #'
 #' @param d A `dist` object, square matrix, or `gower_matrix`.
 #' @return The trace of the Gower-centred matrix.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' ss_total(D)
 #' @export
 ss_total <- function(d) {
   if (inherits(d, "gower_matrix")) {
@@ -48,6 +57,10 @@ ss_total <- function(d) {
 #' @param binary Logical; convert `x` to presence/absence first.
 #' @param percent Logical; multiply dissimilarities by 100 (PRIMER style).
 #' @return An object of class `dist`.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' round(as.matrix(D)[1:4, 1:4], 1)
 #' @export
 resemblance <- function(x, method = "bray", binary = FALSE, percent = FALSE) {
   x <- as.matrix(x)

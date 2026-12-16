@@ -24,3 +24,8 @@ Compute common ecological dissimilarities without requiring vegan.
 If \code{method} is not one of the built-ins and vegan is installed, the
 call is forwarded to \code{\link[vegan:vegdist]{vegan::vegdist()}}.
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+round(as.matrix(D)[1:4, 1:4], 1)
+}

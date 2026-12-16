@@ -9,3 +9,4 @@
 ^data-raw$
 ^inst/extdata/\.DS_Store$
 ^.*\.DS_Store$
+^cran-comments\.md$

@@ -10,6 +10,12 @@
 #'   `x` is a data matrix.
 #' @param k Optional number of axes to retain.
 #' @return An object of class `mspco`.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' ord <- pco(D, k = 2)
+#' ord
+#' plot(ord, col = sim_nested$meta$Location)
 #' @export
 pco <- function(x, correction = c("none", "lingoes", "cailliez", "keep"),
                 method_dist = "bray", binary = FALSE, percent = FALSE,

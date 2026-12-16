@@ -42,6 +42,11 @@ Anderson (2006) distance-based test: PCO of the resemblance matrix,
 distances to group centroids or spatial medians, then ANOVA /
 permutation of those distances.
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+permdisp(D, sim_nested$meta$Location, permutations = 199, seed = 1)
+}
 \references{
 Anderson, M. J. (2006) Distance-based tests for homogeneity of
 multivariate dispersions. \emph{Biometrics} \strong{62}, 245–253.

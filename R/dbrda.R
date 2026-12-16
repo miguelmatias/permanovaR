@@ -9,6 +9,12 @@
 #' @param formula Predictor formula when `x` is not a DISTLM fit.
 #' @param method_dist,binary,percent Passed to [resemblance()].
 #' @return An object of class `msdbrda`.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' set.seed(1)
+#' env <- data.frame(depth = rnorm(80), temp = rnorm(80))
+#' dbrda_fit(distlm(D, env, permutations = 0))
 #' @export
 dbrda_fit <- function(x, data = NULL, formula = NULL,
                       method_dist = "bray", binary = FALSE,
@@ -35,8 +41,10 @@ dbrda_fit <- function(x, data = NULL, formula = NULL,
   colnames(scores) <- paste0("dbRDA", seq_len(ncol(scores)))
   rownames(scores) <- rownames(G)
   # predictor biplot: correlations of centred X with scores
-  Xc <- scale(X[, colnames(X) != "(Intercept)", drop = FALSE],
-              center = TRUE, scale = FALSE)
+  # drop the intercept (and any other constant column) by value, not by
+  # name: distlm() fits carry an unnamed intercept column
+  nonconst <- apply(X, 2, function(v) diff(range(v)) > 0)
+  Xc <- scale(X[, nonconst, drop = FALSE], center = TRUE, scale = FALSE)
   biplot <- if (ncol(Xc) && ncol(scores)) {
     stats::cor(Xc, scores)
   } else {

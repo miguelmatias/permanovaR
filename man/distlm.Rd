@@ -45,3 +45,10 @@ Partition a resemblance matrix against continuous (and optional
 categorical) predictors, with permutation tests and model selection
 (McArdle & Anderson 2001).
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+set.seed(1)
+env <- data.frame(depth = rnorm(80), temp = rnorm(80))
+distlm(D, env, selection = "forward", permutations = 199, seed = 1)
+}

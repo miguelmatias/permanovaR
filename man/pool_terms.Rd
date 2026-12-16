@@ -18,3 +18,11 @@ The modified design.
 \description{
 Drop or pool terms from a design
 }
+\examples{
+des <- permanova_design(
+  Location = factor_spec("random"),
+  Site     = factor_spec("random", nested_in = "Location"),
+  Area     = factor_spec("random", nested_in = "Site")
+)
+pool_terms(des, "Area(Site(Location))")
+}

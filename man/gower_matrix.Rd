@@ -18,6 +18,12 @@ Convert a dissimilarity matrix \eqn{D} to the McArdle & Anderson (2001)
 inner-product matrix
 \eqn{G = (I - 11'/n) A (I - 11'/n)} where \eqn{A = -½ D \odot D}.
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+G <- gower_matrix(D)
+dim(G)
+}
 \references{
 McArdle, B. H. and Anderson, M. J. (2001) Fitting multivariate models
 to community data: a comment on distance-based redundancy analysis.

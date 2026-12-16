@@ -31,3 +31,10 @@ An object of class \code{mspco}.
 Eigen-decomposition of the Gower-centred resemblance matrix.
 Euclidean distances recover centred PCA.
 }
+\examples{
+data(sim_nested)
+D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+ord <- pco(D, k = 2)
+ord
+plot(ord, col = sim_nested$meta$Location)
+}

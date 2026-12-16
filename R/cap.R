@@ -22,11 +22,20 @@
 #' @param permutations Number of permutations for the trace test.
 #' @param method_dist,binary,percent Passed to [resemblance()].
 #' @param seed Optional seed.
-#' @return An object of class `mscap`.
+#' @return An object of class `mscap`, including `canonical_cor` (the
+#'   canonical correlations \eqn{\delta}) and `trace`, the trace statistic
+#'   \eqn{\sum \delta^2} of Anderson & Willis (2003), with its permutation
+#'   P-value `p`.
 #' @references
 #' Anderson, M. J. and Willis, T. J. (2003) Canonical analysis of
 #' principal coordinates: a useful method of constrained ordination
 #' for ecology. *Ecology* **84**, 511–525.
+#' @examples
+#' data(sim_nested)
+#' D <- resemblance(sqrt(sim_nested$counts), method = "bray", percent = TRUE)
+#' fit <- cap(D, groups = sim_nested$meta$Location, permutations = 199,
+#'            seed = 1)
+#' fit
 #' @export
 cap <- function(x, groups = NULL, predictors = NULL, m = NULL,
                 mmax = 10, permutations = 999,
@@ -75,8 +84,8 @@ cap_lda <- function(pc, groups, m, mmax, permutations) {
   Qs <- spherical_standardize(Qm, groups)
   fit <- lda_equal_priors(Qs, groups)
   alloc <- loo_allocate(Qs, groups)
-  tr <- cap_trace(Qs, groups)
-  p <- perm_cap_trace(Qs, groups, tr, permutations)
+  tr <- cap_trace(Qm, groups)
+  p <- perm_cap_trace(Qm, groups, tr, permutations)
   structure(
     list(
       type = "discriminant",
@@ -89,6 +98,7 @@ cap_lda <- function(pc, groups, m, mmax, permutations) {
       allocation = list(correct = mean(alloc == groups),
                         predicted = alloc),
       confusion = table(Observed = groups, Predicted = alloc),
+      canonical_cor = sqrt(squared_cancor_groups(Qm, groups)),
       trace = tr,
       p = p,
       eigenvalues = fit$svd^2,
@@ -227,11 +237,46 @@ lda_predict <- function(Qtrain, gtrain, qnew, levs) {
   names(d)[which.min(d)]
 }
 
+#' CAP trace statistic
+#'
+#' The sum of the squared canonical correlations between the first `m`
+#' PCO axes and the group indicators, \eqn{\sum \delta^2 =
+#' \mathrm{tr}(\mathbf{U}'\mathbf{H}\mathbf{U})}, where \eqn{\mathbf{U}} is an
+#' orthonormal basis of the centred axes and \eqn{\mathbf{H}} the
+#' projection onto the groups (Anderson & Willis 2003). It is invariant
+#' to linear transformations of the axes, so it is the same for raw or
+#' spherically standardised scores, and it lies between 0 and
+#' `min(m, g - 1)`.
+#'
+#' Up to version 0.1.3 this was the Hotelling-Lawley trace
+#' \eqn{\mathrm{tr}(\mathbf{W}^{-1}\mathbf{B}) = \sum \delta^2/(1-\delta^2)}.
 #' @keywords internal
 cap_trace <- function(Q, groups) {
-  B <- between_scatter(Q, groups)
-  W <- within_scatter(Q, groups)
-  sum(diag(tryCatch(solve(W, B), error = function(e) MASS_ginv(W) %*% B)))
+  cap_trace_u(cap_basis(Q), groups)
+}
+
+#' @keywords internal
+cap_basis <- function(Q) {
+  Qc <- scale(as.matrix(Q), center = TRUE, scale = FALSE)
+  q <- qr(Qc, tol = 1e-10)
+  qr.Q(q)[, seq_len(q$rank), drop = FALSE]
+}
+
+#' @keywords internal
+cap_trace_u <- function(U, groups) {
+  ng <- as.numeric(table(groups))
+  means <- rowsum(U, groups) / ng
+  sum(ng * means^2)
+}
+
+#' @keywords internal
+squared_cancor_groups <- function(Q, groups) {
+  U <- cap_basis(Q)
+  means <- rowsum(U, groups) / as.numeric(table(groups))
+  M <- means * sqrt(as.numeric(table(groups)))
+  d <- svd(M, nu = 0, nv = 0)$d^2
+  d[seq_len(min(length(d), nlevels(droplevels(as.factor(groups))) - 1L,
+                ncol(U)))]
 }
 
 #' @keywords internal
@@ -245,10 +290,11 @@ between_scatter <- function(Q, groups) {
 #' @keywords internal
 perm_cap_trace <- function(Q, groups, tr, nperm) {
   if (nperm < 1L) return(NA_real_)
+  U <- cap_basis(Q)
   n_ge <- 0
   for (b in seq_len(nperm)) {
     gp <- groups[sample.int(length(groups))]
-    if (cap_trace(Q, gp) >= tr) n_ge <- n_ge + 1
+    if (cap_trace_u(U, gp) >= tr - 1e-10) n_ge <- n_ge + 1
   }
   (n_ge + 1) / (nperm + 1)
 }

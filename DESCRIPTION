@@ -1,17 +1,20 @@
 Package: permanovaR
 Title: Expected-Mean-Squares PERMANOVA and Related Distance-Based Methods
-Version: 0.1.3
-Authors@R: person(c("Miguel", "G."), "Matias", role = c("aut", "cre"),
+Version: 0.1.4
+Authors@R: person(c("Miguel", "G."), "Matias", role = c("aut", "cre", "cph"),
                   email = "miguel.matias@mncn.csic.es")
-Description: Makes the distance-based methods developed by Marti J. Anderson
-    and colleagues available in R: permutational multivariate analysis of
-    variance with pseudo-F ratios and permutation units derived from
-    expected mean squares for fixed, random, nested and mixed designs
-    (Anderson 2001; Anderson and ter Braak 2003), together with PERMDISP,
-    PCO, DISTLM, dbRDA and CAP. It is designed to work alongside the
-    'vegan' package and follows the conventions of the PERMANOVA+ for
-    PRIMER manual (Anderson, Gorley and Clarke 2008), so that results can
-    be compared with that reference implementation.
+Description: Permutational multivariate analysis of variance (PERMANOVA)
+    in which each term's pseudo-F ratio and the units that are permuted
+    are derived from expected mean squares, for fixed, random, nested and
+    mixed designs, as described by Anderson (2001)
+    <doi:10.1111/j.1442-9993.2001.01070.pp.x> and Anderson and ter Braak
+    (2003) <doi:10.1080/00949650215733>. Also provides tests of
+    homogeneity of multivariate dispersions (PERMDISP; Anderson 2006
+    <doi:10.1111/j.1541-0420.2005.00440.x>), principal coordinates
+    analysis, distance-based linear models and redundancy analysis, and
+    canonical analysis of principal coordinates. Distances from the
+    'vegan' package are accepted, and the analysis options follow those
+    of 'PERMANOVA+' for 'PRIMER' so that results can be compared.
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
