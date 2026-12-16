@@ -1,0 +1,140 @@
+---
+title: "Multi-factor designs: expected mean squares alongside adonis2"
+author: "permanovaR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Multi-factor designs: expected mean squares alongside adonis2}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+# Where this package fits
+
+[`vegan::adonis2()`](https://vegandevs.github.io/vegan/reference/adonis.html)
+partitions a resemblance matrix as McArdle & Anderson (2001) describe and
+tests each term over the residual mean square. That is the right test for
+one-way designs and for fully fixed designs, and vegan's restricted
+permutations (`strata`, `permute::how()`) handle many blocked layouts.
+
+In designs with random or nested factors, the expected mean squares (EMS)
+name both the denominator of each pseudo-*F* and the units that may be
+permuted (Anderson 2001a,b; Anderson & ter Braak 2003). Marti Anderson
+works through an example in her guide
+[*Should I use PRIMER or R? Use both!*](https://learninghub.primer-e.com/books/should-i-use-primer-or-r):
+a nested random design in which Location is tested over Site(Location).
+The sums of squares are the same in both programs; the test of Location
+differs because its denominator does.
+
+`permanovaR` implements that EMS approach, and the other methods described
+in the PERMANOVA+ manual (PERMDISP, PCO, DISTLM, dbRDA, CAP), from the
+published papers, so that they can be used in R alongside vegan. The
+methods are Anderson's; their reference implementation remains PERMANOVA+
+for PRIMER (Anderson, Gorley & Clarke 2008).
+
+# A one-way design: the same test in both packages
+
+With a single factor, every term is tested over the residual, and on the
+vegan `dune` data the two packages agree on SS and *F*:
+
+```{r oneway}
+library(permanovaR)
+if (requireNamespace("vegan", quietly = TRUE)) {
+  data(dune, package = "vegan")
+  data(dune.env, package = "vegan")
+  D <- vegan::vegdist(dune, "bray")
+  print(vegan::adonis2(D ~ Management, data = dune.env, permutations = 0,
+                       by = "terms"))
+  print(permanova(D, dune.env, ~ Management, permutations = 0, ss_type = 1))
+}
+```
+
+`adonis2` reports \(R^2\) (`SS_term / SS_total`), the share of the total
+sum of squares. permanovaR reports, in addition, **components of
+variation** estimated from the EMS, as PERMANOVA+ does (Anderson et al.
+2008): in designs with random or nested factors, mean squares estimate
+mixtures of variance components, and the components separate them.
+
+# A nested random design: tests built from the EMS
+
+A fully nested random design is the example in Anderson's guide. The
+packaged `sim_nested` data are simulated with the same geometry (4 locations × 2
+sites × 2 areas × 5 replicates):
+
+```{r nested}
+data(sim_nested)
+D <- resemblance(sim_nested$counts, method = "jaccard", percent = TRUE)
+des <- permanova_design(
+  Location = factor_spec("random"),
+  Site     = factor_spec("random", nested_in = "Location"),
+  Area     = factor_spec("random", nested_in = "Site")
+)
+fit <- permanova(D, sim_nested$meta, des, permutations = 99, seed = 1)
+fit
+```
+
+The printed EMS block should show Location containing Site, Area and
+Residual; the pseudo-F block should read
+`MS(Location) / MS(Site(Location))`, with whole sites as the units that
+are permuted for that test. The sums of squares are the same as those from
+`adonis2` on the same distances; what the EMS add is the choice of
+denominator and permutation units for each term.
+
+# The rest of the suite
+
+The other methods work on any resemblance matrix. Here they are applied to
+the dune meadow data that ship with vegan (Oksanen et al.), with distances
+from `vegan::vegdist()`:
+
+```{r suite, fig.width=6, fig.height=4}
+if (requireNamespace("vegan", quietly = TRUE)) {
+  data(dune, package = "vegan")
+  data(dune.env, package = "vegan")
+  Dd <- vegan::vegdist(dune, "bray")
+
+  pco_fit <- pco(Dd)
+  plot(pco_fit, col = as.integer(dune.env$Management))
+
+  pd <- permdisp(Dd, dune.env$Management, permutations = 99)
+  print(pd)
+
+  dl <- distlm(Dd, dune.env, ~ A1 + Management,
+               selection = "none", permutations = 99)
+  print(dl)
+  print(dbrda_fit(dl))
+
+  cap_fit <- cap(Dd, groups = dune.env$Management, permutations = 49)
+  print(cap_fit)
+}
+```
+
+# References
+
+Anderson, M. J. (2001a). A new method for non-parametric multivariate
+analysis of variance. *Austral Ecology* 26, 32–46.
+
+Anderson, M. J. (2001b). Permutation tests for univariate or multivariate
+analysis of variance and regression. *Canadian Journal of Fisheries and
+Aquatic Sciences* 58, 626–639.
+
+Anderson, M. J. (2006). Distance-based tests for homogeneity of
+multivariate dispersions. *Biometrics* 62, 245–253.
+
+Anderson, M. J., Gorley, R. N. and Clarke, K. R. (2008). *PERMANOVA+ for
+PRIMER: Guide to Software and Statistical Methods*. PRIMER-E, Plymouth, UK.
+
+Anderson, M. J. and ter Braak, C. J. F. (2003). Permutation tests for
+multi-factorial analysis of variance. *Journal of Statistical Computation
+and Simulation* 73, 85–113.
+
+Anderson, M. J. and Willis, T. J. (2003). Canonical analysis of principal
+coordinates. *Ecology* 84, 511–525.
+
+McArdle, B. H. and Anderson, M. J. (2001). Fitting multivariate models to
+community data. *Ecology* 82, 290–297.
+
+Oksanen, J., Simpson, G. L., Blanchet, F. G. et al. vegan: Community
+Ecology Package. R package. https://CRAN.R-project.org/package=vegan

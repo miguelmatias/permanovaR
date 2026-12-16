@@ -1,0 +1,19 @@
+# R session / IDE
+.Rproj.user
+.Rhistory
+.RData
+.Rdata
+.Ruserdata
+.httr-oauth
+*.Rproj
+
+# build and check output
+inst/doc
+doc
+Meta
+*.tar.gz
+*.Rcheck/
+
+# OS
+.DS_Store
+

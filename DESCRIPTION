@@ -1,0 +1,30 @@
+Package: permanovaR
+Title: Expected-Mean-Squares PERMANOVA and Related Distance-Based Methods
+Version: 0.1.2
+Authors@R: person(c("Miguel", "G."), "Matias", role = c("aut", "cre"),
+                  email = "miguel@localhost")
+Description: Makes the distance-based methods developed by Marti J. Anderson
+    and colleagues available in R: permutational multivariate analysis of
+    variance with pseudo-F ratios and permutation units derived from
+    expected mean squares for fixed, random, nested and mixed designs
+    (Anderson 2001; Anderson and ter Braak 2003), together with PERMDISP,
+    PCO, DISTLM, dbRDA and CAP. It is designed to work alongside the
+    'vegan' package and follows the conventions of the PERMANOVA+ for
+    PRIMER manual (Anderson, Gorley and Clarke 2008), so that results can
+    be compared with that reference implementation.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Depends: R (>= 3.5.0)
+Imports: stats, utils, graphics
+Suggests:
+    vegan,
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+URL: https://github.com/miguelmatias/permanovaR
+BugReports: https://github.com/miguelmatias/permanovaR/issues

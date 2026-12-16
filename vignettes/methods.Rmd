@@ -1,0 +1,608 @@
+---
+title: "Methods: operationalisation of published PERMANOVA+ algorithms"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Methods: operationalisation of published PERMANOVA+ algorithms}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This document describes how the R package `permanovaR` implements
+existing methods. **No new test statistic, EMS rule, or permutation
+scheme is proposed.** The methods, and the credit for them, belong to
+Anderson and co-authors. The package is an open-source implementation
+written from their published algorithms (and the classical
+linear-model results they rely on), so that these analyses can also be
+run and reproduced within R, including nested, random and mixed
+designs, alongside the tools that vegan already provides. The reference
+implementation remains PERMANOVA+ for PRIMER (Anderson, Gorley &
+Clarke 2008).
+
+The primary sources are Anderson (2001a), McArdle & Anderson (2001),
+Anderson & ter Braak (2003), Anderson & Robinson (2003), Anderson &
+Willis (2003), Anderson (2006), and the PERMANOVA+ user manual
+(Anderson, Gorley & Clarke 2008). Conventions that the papers leave
+implicit (restricted mixed-model EMS, exchangeable units, Type I/II/III
+SS, information criteria in DISTLM) follow that manual.
+
+---
+
+## 1. Scope and software
+
+All routines operate on a resemblance (dissimilarity) matrix among
+*n* samples, or on a community/variable matrix that is first converted
+to one. The default ecological measures implemented without extra
+dependencies are Euclidean and Manhattan distances, Bray–Curtis
+dissimilarity (Bray & Curtis 1957) and Jaccard dissimilarity
+(Jaccard 1901, 1912). Other measures may be obtained from
+`vegan::vegdist` (Oksanen et al. 2024) when that package is installed.
+PRIMER-style percentages (`D` multiplied by 100) are optional.
+
+The analysis engine is the R package `permanovaR` (this repository).
+It shares its partitioning of the Gower-centred resemblance matrix
+(McArdle & Anderson 2001) with `vegan::adonis2` (Oksanen et al. 2024),
+which tests each term over the residual mean square, the right
+denominator for one-way and fully fixed designs. For nested, random and
+mixed models, the expected mean squares name both the denominator of
+each pseudo-*F* and the units that may be permuted (Anderson 2001a,b;
+Anderson & ter Braak 2003; Anderson et al. 2008, §§1.10–1.17); that is
+the part this package adds.
+
+Checks against PRIMER use two synthetic communities created for this
+package (`dummy_nested`, a nested random design, and `dummy_mixed`, a
+fixed × random design). The package author analysed them in PRIMER 6
+with the PERMANOVA+ 1.0.1 add-on; the PRIMER-importable files are in
+`inst/extdata`, and the resulting tables and EMS coefficients are given
+in the package help, so anyone with PRIMER can rerun them. No PRIMER
+example data are distributed with the package.
+
+---
+
+## 2. Inner-product representation (`gower_matrix`, `ss_total`, `prepare_gower`)
+
+Following Gower (1966) and McArdle & Anderson (2001), a dissimilarity
+matrix **D** is converted to a centred inner-product matrix
+
+\[
+\mathbf{A} = -\tfrac12\,\mathbf{D}\odot\mathbf{D},\qquad
+\mathbf{G} = \mathbf{H}\mathbf{A}\mathbf{H},\qquad
+\mathbf{H} = \mathbf{I} - n^{-1}\mathbf{1}\mathbf{1}'.
+\]
+
+The total sum of squares in resemblance space is \(\mathrm{tr}(\mathbf{G})\)
+(McArdle & Anderson 2001, eq. 4; Anderson 2001a). Subsequent linear
+models are fitted to **G**, not to the original variables. This is the
+same algebra that underlies distance-based redundancy analysis
+(Legendre & Anderson 1999) and PERMANOVA.
+
+Implementation: `gower_matrix()` forms **A** and **G**; `ss_total()`
+returns the trace; `prepare_gower()` accepts a `dist` object, a square
+**D**, an already-centred **G**, or a data matrix (via `resemblance()`).
+
+---
+
+## 3. Design specification (`factor_spec`, `covariate_spec`, `permanova_design`)
+
+Factors are declared **fixed** or **random**, and optionally nested
+(`nested_in`). Quantitative covariates are declared separately and
+treated as fixed, one degree of freedom each. Crossed interactions
+among non-nested factors are generated automatically; nested factors
+do not spawn extra interactions beyond the nesting chain (Underwood
+1997; Anderson et al. 2008, §1.6). A formula interface
+(`~ Location / Site / Area`, `~ Treatment * Block`) is a convenience
+wrapper around the same specification.
+
+This is bookkeeping, not a new model. The resulting term list is the
+ANOVA decomposition used by PERMANOVA+ (Anderson et al. 2008).
+
+---
+
+## 4. Partition of sums of squares (`partition_ss`)
+
+Given design matrices \(\mathbf{X}_t\) for each term, sums of squares
+are the traces of orthogonal projections of **G**
+(McArdle & Anderson 2001):
+
+\[
+\mathrm{SS}(\mathbf{Q}) = \mathrm{tr}(\mathbf{Q}'\mathbf{G}\mathbf{Q})
+\]
+
+where the columns of **Q** are an orthonormal basis for the extra
+column space of the term (QR / Gram–Schmidt, `qr_hat_ss`,
+`projection_ss`, `orthogonalize_to`).
+
+Three classical extra-sum-of-squares conventions are offered
+(Searle 1987; Speed, Hocking & Hackney 1978; Anderson et al. 2008,
+§1.10):
+
+| `ss_type` | Name | Extra SS for term *T* |
+|-----------|------|------------------------|
+| 1 | Sequential | given terms that precede *T* in the fitted order |
+| 2 | Hierarchical | given all terms that do **not** contain *T* |
+| 3 | Partial (default) | given every other term (sum-to-zero contrasts) |
+
+Type III uses `contr.sum` so that the intercept is orthogonal to main
+effects in balanced designs, matching the PERMANOVA+ default. A
+nested factor is coded by sum-to-zero contrasts among its levels
+*within* each parent cell, so it never absorbs its parent; an
+interaction with a nested factor (e.g. Treatment × Site(Location)) is
+the product of those within-parent contrasts with the contrasts of the
+crossed factor. The centred **G** has no intercept SS; the printed
+table therefore starts at the first design term. Residual SS is the
+residual of the full model, \(\mathrm{tr}[(\mathbf{I}-\mathbf{H})
+\mathbf{G}]\); in unbalanced designs Type II/III term SS do not add
+up to the model SS, so it is not \(\mathrm{tr}(\mathbf{G}) - \sum_t
+\mathrm{SS}_t\). Residual df is *n* minus the rank of the full design
+matrix.
+
+---
+
+## 5. Expected mean squares (`expected_mean_squares`)
+
+Pseudo-*F* ratios are not formed as \(\mathrm{MS}_t / \mathrm{MS}_\mathrm{Res}\)
+unless that is what the EMS imply.
+
+### 5.1 Balanced designs — restricted Cornfield–Tukey rules
+
+For balanced layouts the coefficient of component *U* in \(E(\mathrm{MS}_T)\)
+is zero unless the factors of *T* are a subset of those of *U*. Under
+the **restricted** mixed model (fixed effects sum to zero — the
+PERMANOVA+ default; Anderson et al. 2008, §1.11) the coefficient is
+also zero if any factor in \(U\setminus T\) is fixed. Otherwise it
+equals the number of replicates times the product of the numbers of
+levels, taken per parent, of factors not in *U* (Cornfield & Tukey
+1956; Searle, Casella & McCulloch 1992, ch. 4). Residual variance
+appears in every row with coefficient 1.
+
+The unrestricted (random-effects) EMS, in which a fixed factor’s
+interaction with a random factor remains in the fixed-effect row, is
+available by setting `restricted_ems = FALSE`.
+
+Worked mixed-model pairing used as a check: Treatment (fixed) ×
+Location (random) uses Anderson & ter Braak (2003, Table AI(iii)):
+Treatment is tested over Treatment × Location; Location is tested over
+Residual.
+
+### 5.2 Unbalanced designs — quadratic-form coefficients
+
+When cell sizes are unequal, Cornfield–Tukey products no longer apply.
+Coefficients are the quadratic-form traces used for ANOVA on
+unbalanced data (Searle et al. 1992; Giesbrecht & Burns 1985):
+
+\[
+c_{T,U} = \mathrm{tr}(\mathbf{Q}_T\mathbf{Q}_T'\,\mathbf{Z}_U\mathbf{Z}_U') / \mathrm{df}_T
+\]
+
+where \(\mathbf{Z}_U\) is the incidence matrix of term *U* (or the
+centred covariate for a quantitative term). This is the same numerical
+device PERMANOVA+ uses when a design is unbalanced (Anderson et al.
+2008, §1.11).
+
+Only random terms enter through \(\mathbf{Z}_U\); a fixed term other
+than *T* has coefficient 0 in \(E(\mathrm{MS}_T)\) (its effects lie in
+the space that \(\mathbf{Q}_T\) removes under Type III), so in an
+all-fixed design every term is tested over the residual.
+
+**These coefficients follow the unrestricted mixed model.** The
+interaction of a fixed and a random factor is treated as a set of
+independent random effects, without the sum-to-zero constraint over
+the fixed levels, so it appears in the EMS of the random main effect
+too. `restricted_ems` is ignored in this path. The consequence is
+that the test of a random factor crossed with a fixed one depends on
+balance. In Treatment (fixed) × Location (random), Location is tested
+over Residual when the design is balanced (restricted, §5.1) but over
+(approximately, by quasi-*F*) Treatment × Location once a single
+observation is missing. The fixed factor's test is the same in both
+models. The unrestricted test of the random factor is the more
+conservative of the two; report which model applies when the design
+is unbalanced.
+
+---
+
+## 6. Pseudo-*F* and quasi-*F* (`construct_pseudo_f`, `satterthwaite_f`)
+
+For each term *T* the EMS row with the component of *T* removed is
+compared with every other row. If an exact match exists, the
+pseudo-*F* is \(\mathrm{MS}_T / \mathrm{MS}_\mathrm{den}\)
+(Anderson 2001a; Anderson 2001b; Anderson et al. 2008, §1.12).
+
+If no single mean square matches, a Satterthwaite (1946) linear
+combination of the remaining mean squares is solved so that
+\(\mathbf{C}_{(-T)}'\mathbf{w}\) equals the target EMS, and a
+quasi-*F* is formed. Denominator degrees of freedom use
+Satterthwaite’s approximation. This is the PERMANOVA+ fallback, not a
+package-specific rule.
+
+---
+
+## 7. Components of variation (`variance_components`)
+
+The linear system \(\mathbf{MS} = \mathbf{C}\,\boldsymbol{\theta}\) is
+solved for the vector of variance (or fixed-effect) components
+\(\boldsymbol{\theta}\) (Cornfield & Tukey 1956; Searle et al. 1992;
+Fletcher & Underwood 2002; Anderson et al. 2008, §1.13). Negative
+estimates are retained: they are valid ANOVA estimators, not software
+errors. Percentages of the total are reported only when every estimate
+is non-negative. Square roots are the PERMANOVA+ “Sq.root” column
+(comparable in units to the original dissimilarities).
+
+The table does **not** include an \(R^2\) column. \(\mathrm{SS}_t /
+\mathrm{SS}_\mathrm{total}\) is not an ANOVA effect size when terms
+have different df and mean squares estimate mixtures of components
+(Anderson et al. 2008, §1.13).
+
+---
+
+## 8. Permutation tests (`permute_terms` and helpers)
+
+*P*-values follow Anderson & ter Braak (2003) and Anderson et al.
+(2008, §§1.17, 1.24). Two decisions are kept separate.
+
+### 8.1 Exchangeable units (not optional under `restricted = TRUE`)
+
+The denominator of each pseudo-*F* names what is shuffled
+(Anderson & ter Braak 2003). Residual MS → individual samples. A
+nested or interaction MS → those blocks, with observations inside a
+block kept together and in their original internal order
+(`permutable_units`, `shuffle_units`). Setting `restricted = FALSE`
+shuffles individual samples for every term. That is appropriate when
+every term is tested over the residual, and is how `vegan::adonis2()`
+permutes by default (it also accepts restricted designs through
+`permute::how()`); for terms tested over another mean square it is not
+the PERMANOVA+ default.
+
+### 8.2 How parents are removed
+
+| `method` | Implementation | Source |
+|----------|----------------|--------|
+| `"reduced"` (default) | Residualise **G** under every term except the tested term and its nested descendants (Freedman & Lane 1983; Anderson & ter Braak 2003, recommendation (c)); then shuffle the denominator units of those residuals | Freedman & Lane 1983; Anderson & ter Braak 2003 |
+| `"raw"` | Exact test: shuffle the same units **inside** parent levels; no residualisation | Anderson & ter Braak 2003 |
+| `"full"` | Residualise under the fitted (full) model, shuffle, and compute *F* from the permuted residuals alone | ter Braak 1992; Anderson & ter Braak 2003 |
+
+Doing reduced residualisation **and** restricting inside parents at
+once collapses the null (too few distinct *F* values). The
+implementation therefore applies the parent restriction only for
+`method = "raw"`.
+
+Residualisation of **G** is
+\(\mathbf{RGR}\) with \(\mathbf{R} = \mathbf{I} - \mathbf{QQ}'\)
+(`residualise_g`). Under the reduced model the fitted cloud
+\(\mathbf{QGQ}'\) is added back after the shuffle (`fitted_g`), so the
+reduced model is restored (Freedman & Lane 1983). Under the full model
+nothing is added back: *F* is computed from the permuted residuals
+alone (ter Braak 1992).
+
+When the blocks being shuffled differ in size (unbalanced nested
+designs), a block is exchanged only with blocks of the same size, so
+every permutation is a true rearrangement of the samples, and a warning
+says so. Exact enumeration is used only when all blocks are the same
+size.
+
+The reduced-model projector drops the tested term **and** terms that
+contain it. Residualising the denominator itself makes nested tests
+too liberal.
+
+### 8.3 *P*-value and unique permutations
+
+When the unit space is small (at most eight blocks and no extra
+stratum restriction) every distinct block permutation is enumerated
+(`all_unit_perms`) and *P* is the exact fraction of those *F* values
+that are ≥ *F*obs. For an 8-site Location test that is 8! / symmetry
+= 105 distinct shuffles and a minimum *P* of 1/105 ≈ 0.00952, as
+PRIMER reports for the `dummy_nested` design (Anderson et al. 2008).
+
+Otherwise
+
+\[
+P = (n_{\ge} + 1) / (n_\mathrm{perm} + 1)
+\]
+
+(Davison & Hinkley 1997; Anderson & ter Braak 2003). The printed
+**Unique perms** column is the number of distinct pseudo-*F* values,
+not the number of distinct shuffle vectors (Anderson et al. 2008).
+
+### 8.4 Optional Monte Carlo and parametric *P*
+
+`mc = TRUE` draws from the asymptotic permutation distribution of
+Anderson & Robinson (2003): a ratio of weighted sums of
+\(\chi^2\) variables with the numerator and denominator df, weighted by
+the positive eigenvalues of the denominator's sum-of-squares matrix
+(the residual, or the term named by the EMS). Quasi-*F* tests have no
+single denominator and get no Monte Carlo *P*. Parametric *P*-values
+(`parametric_p`) are ordinary tabled *F* probabilities and are
+reported only as a diagnostic; they are not the primary inference
+(Anderson 2001a).
+
+---
+
+## 9. Pairwise comparisons (`pairwise_permanova`)
+
+After a significant main effect or interaction, levels of a factor are
+compared two at a time, optionally within cells of other factors
+(Anderson et al. 2008, §1.26). Each subset re-uses the same
+resemblance, EMS rules, SS type and permutation method as the omnibus
+fit. The printed *t* statistic is \(\sqrt{F}\), the two-group identity
+used by PERMANOVA+.
+
+---
+
+## 10. Homogeneity of dispersions (`permdisp`)
+
+Anderson (2006): principal coordinates of the resemblance (negative
+eigenvalues retained; see §11), Euclidean (or imaginary-corrected)
+distances from each point to its group centroid or spatial median, then
+a one-way ANOVA on those distances. The spatial median is the
+Weiszfeld (1937) geometric median. *P*-values use permutation of
+the least-squares residuals of the distances, without adding the group
+means back (Anderson 2006), as `vegan::permutest.betadisper()` does.
+Pairwise tests are two-sample *t* statistics on the same distances,
+again with permutation (Anderson 2006).
+
+As in `vegan::betadisper()`, which implements the same method,
+distances from imaginary (negative-eigenvalue) axes are subtracted, as
+Anderson (2006) describes; `pco(..., correction = "keep")` keeps them
+for this purpose.
+
+---
+
+## 11. Principal coordinates (`pco`)
+
+Classical PCO: eigen-decomposition of **G** (Gower 1966; Torgerson
+1958). Scores on axis *k* are \(\mathbf{u}_k\sqrt{|\lambda_k|}\).
+Euclidean **D** recovers centred PCA.
+
+Non-Euclidean dissimilarities can produce negative eigenvalues.
+Corrections are the published ones:
+
+- **Lingoes** (1971): \(D'^2 = D^2 + 2c\) with
+  \(c = -\min\lambda(\mathbf{G})\).
+- **Cailliez** (1983): smallest additive constant \(c\) such that
+  \(\mathbf{D}+c\) is Euclidean, obtained from the \(2n\times 2n\)
+  companion matrix.
+- **`keep`**: retain imaginary axes (needed for PERMDISP).
+- **`none`**: drop non-positive axes (CAP, default PCO plots).
+
+---
+
+## 12. Distance-based linear models (`distlm`)
+
+DISTLM is multiple regression of **G** on a design matrix of
+continuous and/or categorical predictors (McArdle & Anderson 2001;
+Legendre & Anderson 1999; Anderson et al. 2008, ch. 3). Marginal tests
+fit each predictor alone; sequential tests add predictors in the
+selected order. Pseudo-*F* is the usual extra-SS ratio against the
+residual of that model; *P*-values permute the rows/columns of **G**
+while holding **X** fixed (McArdle & Anderson 2001).
+
+Model selection (`forward`, `backward`, `stepwise`, `best`) minimises
+AIC, AICc or BIC, or maximises \(R^2\) / adjusted \(R^2\). Information
+criteria use the Gaussian form on residual SS/*n*
+(Burnham & Anderson 2002; Anderson et al. 2008, §3.8):
+
+\[
+\mathrm{AIC} = n\log(\mathrm{SS}_\mathrm{Res}/n) + 2q,\quad
+\mathrm{AICc} = \mathrm{AIC} + 2q(q+1)/(n-q-1),\quad
+\mathrm{BIC} = n\log(\mathrm{SS}_\mathrm{Res}/n) + q\log n
+\]
+
+with *q* the rank of the fitted model (including the intercept). Best
+subset is exhaustive up to 16 predictor groups.
+
+---
+
+## 13. Distance-based RDA (`dbrda_fit`)
+
+dbRDA is the eigen-analysis of the **fitted** Gower cloud
+\(\mathbf{QGQ}'\) from a DISTLM (or any linear predictor matrix)
+(Legendre & Anderson 1999; McArdle & Anderson 2001). Sample scores are
+scaled eigenvectors; predictor arrows are correlations of centred **X**
+with those scores. This is the same family of method as
+`vegan::dbrda` and `vegan::capscale`, and is distinct from the CAP of
+Anderson & Willis (2003) described in §14.
+
+---
+
+## 14. Canonical analysis of principal coordinates (`cap`)
+
+Anderson & Willis (2003): PCO of the resemblance, then either
+
+1. **Discriminant CAP** — linear discriminant analysis of the first
+   *m* PCO axes with **equal group priors** and spherical
+   standardisation of the pooled within-group covariance (PRIMER
+   convention; Anderson et al. 2008, ch. 4); or
+2. **Canonical-correlation CAP** — `cancor` of those axes with
+   continuous predictors.
+
+The number of axes *m*, when not supplied, is chosen by leave-one-out
+allocation success (discriminant) or by the first canonical correlation
+(CCorA), searching \(m = 1,\ldots,m_\mathrm{max}\)
+(Anderson & Willis 2003). The trace statistic
+\(\mathrm{tr}(\mathbf{W}^{-1}\mathbf{B})\) (or \(\sum r_i^2\) for
+CCorA) is tested by permuting group labels (or predictor rows).
+
+Despite the similar name, `vegan::capscale` (constrained analysis of
+principal coordinates) is a form of dbRDA; when citing, it helps to name
+the method as well as the function, since the two answer different
+questions.
+
+---
+
+## 15. What this implementation is not
+
+- It is not a re-derivation of PERMANOVA, DISTLM, dbRDA, PERMDISP or
+  CAP.
+- It does not call `vegan::adonis2`, `vegan::betadisper`,
+  `vegan::capscale` or `vegan::dbrda`; it is written to sit alongside
+  them, and its one-way PERMANOVA and PERMDISP are tested against vegan.
+- It is not a claim of numerical identity with every PRIMER build:
+  floating-point QR, random number streams, and the exact set of
+  unique *F* values can differ. Agreement is defined by the published
+  algebra and by the dummy-community tables in the package
+  documentation.
+- Restricted EMS, reduced-model permutations, and denominator-named
+  units are **defaults that match Anderson et al. (2008)**. They can
+  be turned off for comparison with residual-only software.
+
+---
+
+## 16. Reproducing an analysis
+
+A complete, citable workflow is:
+
+1. State the resemblance (measure, transformation, percent or not).
+2. State the design: which factors are fixed or random, and the
+   nesting / crossing (Underwood 1997; Anderson et al. 2008).
+3. State SS type (I, II or III), restricted vs unrestricted EMS, and
+   the permutation method (`reduced` / `raw` / `full`), number of
+   permutations, and random seed.
+4. Call `permanova()` (and, if used, `permdisp()`, `distlm()`,
+   `dbrda_fit()`, `cap()`, `pairwise_permanova()`, `pco()`).
+5. Report the ANOVA table, the printed EMS and pseudo-*F*
+   construction, and the EMS-based components of variation — not an
+   \(R^2\) column.
+
+Example (nested random design, Type III, reduced-model permutations):
+
+```r
+library(permanovaR)
+D <- resemblance(counts, method = "jaccard", percent = TRUE)
+des <- permanova_design(
+  Location = factor_spec("random"),
+  Site     = factor_spec("random", nested_in = "Location"),
+  Area     = factor_spec("random", nested_in = "Site")
+)
+fit <- permanova(D, meta, des, ss_type = 3, method = "reduced",
+                 permutations = 9999, seed = 1)
+fit
+```
+
+One-way Euclidean PERMANOVA on a single response recovers the
+classical ANOVA SS and *F* (Anderson 2001a); that identity is tested
+in the package. Mixed-model pairing is tested against Anderson & ter
+Braak (2003, Table AI(iii)) via `dummy_mixed`. Nested Location / Site
+/ Area pairing is tested against the PRIMER table for `dummy_nested`.
+
+---
+
+## References
+
+Anderson, M. J. (2001a). A new method for non-parametric multivariate
+analysis of variance. *Austral Ecology* **26**, 32–46.
+https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x
+
+Anderson, M. J. (2001b). Permutation tests for univariate or
+multivariate analysis of variance and regression. *Canadian Journal of
+Fisheries and Aquatic Sciences* **58**, 626–639.
+https://doi.org/10.1139/f01-004
+
+Anderson, M. J. (2006). Distance-based tests for homogeneity of
+multivariate dispersions. *Biometrics* **62**, 245–253.
+https://doi.org/10.1111/j.1541-0420.2005.00440.x
+
+Anderson, M. J., Gorley, R. N. and Clarke, K. R. (2008).
+*PERMANOVA+ for PRIMER: Guide to Software and Statistical Methods*.
+PRIMER-E, Plymouth, UK.
+
+Anderson, M. J. and Robinson, J. (2003). Generalized discriminant
+analysis based on distances. *Australian & New Zealand Journal of
+Statistics* **45**, 301–318.
+https://doi.org/10.1111/1467-842X.00285
+
+Anderson, M. J. and ter Braak, C. J. F. (2003). Permutation tests for
+multi-factorial analysis of variance. *Journal of Statistical
+Computation and Simulation* **73**, 85–113.
+https://doi.org/10.1080/00949650215733
+
+Anderson, M. J. and Willis, T. J. (2003). Canonical analysis of
+principal coordinates: a useful method of constrained ordination for
+ecology. *Ecology* **84**, 511–525.
+https://doi.org/10.1890/0012-9658(2003)084[0511:CAOPCA]2.0.CO;2
+
+Bray, J. R. and Curtis, J. T. (1957). An ordination of the upland
+forest communities of southern Wisconsin. *Ecological Monographs*
+**27**, 325–349.
+
+Burnham, K. P. and Anderson, D. R. (2002). *Model Selection and
+Multimodel Inference*, 2nd edn. Springer, New York.
+
+Cailliez, F. (1983). The analytical solution of the additive constant
+problem. *Psychometrika* **48**, 305–308.
+
+Cornfield, J. and Tukey, J. W. (1956). Average values of mean squares
+in factorials. *Annals of Mathematical Statistics* **27**, 907–949.
+
+Davison, A. C. and Hinkley, D. V. (1997). *Bootstrap Methods and their
+Application*. Cambridge University Press, Cambridge.
+
+Fletcher, D. J. and Underwood, A. J. (2002). How to analyse nest in
+ANOVA. *Journal of Experimental Marine Biology and Ecology* **276**,
+165–181. *(components of variation in hierarchical ANOVA)*
+
+Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of
+reported significance levels. *Journal of Business & Economic
+Statistics* **1**, 292–298.
+
+Giesbrecht, F. G. and Burns, J. C. (1985). Two-stage analysis based on
+a mixed model: large-sample asymptotic theory and small-sample
+simulation results. *Biometrics* **41**, 477–486.
+
+Gower, J. C. (1966). Some distance properties of latent root and
+vector methods used in multivariate analysis. *Biometrika* **53**,
+325–338.
+
+Jaccard, P. (1901). Étude comparative de la distribution florale dans
+une portion des Alpes et du Jura. *Bulletin de la Société Vaudoise des
+Sciences Naturelles* **37**, 547–579.
+
+Jaccard, P. (1912). The distribution of the flora in the alpine zone.
+*New Phytologist* **11**, 37–50.
+
+Legendre, P. and Anderson, M. J. (1999). Distance-based redundancy
+analysis: testing multispecies responses in multifactorial ecological
+experiments. *Ecological Monographs* **69**, 1–24.
+
+Lingoes, J. C. (1971). Some boundary conditions for a monotone
+analysis of symmetric matrices. *Psychometrika* **36**, 195–203.
+
+McArdle, B. H. and Anderson, M. J. (2001). Fitting multivariate models
+to community data: a comment on distance-based redundancy analysis.
+*Ecology* **82**, 290–297.
+https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2
+
+Oksanen, J., Simpson, G. L., Blanchet, F. G. et al. (2024). *vegan:
+Community Ecology Package*. R package.
+https://CRAN.R-project.org/package=vegan
+
+Satterthwaite, F. E. (1946). An approximate distribution of estimates
+of variance components. *Biometrics Bulletin* **2**, 110–114.
+
+Searle, S. R. (1987). *Linear Models for Unbalanced Data*. Wiley, New
+York.
+
+Searle, S. R., Casella, G. and McCulloch, C. E. (1992). *Variance
+Components*. Wiley, New York.
+
+Speed, F. M., Hocking, R. R. and Hackney, O. P. (1978). Methods of
+analysis of linear models with unbalanced data. *Journal of the
+American Statistical Association* **73**, 105–112.
+
+ter Braak, C. J. F. (1992). Permutation versus bootstrap significance
+tests in multiple regression and ANOVA. In Jöckel, K.-H., Rothe, G.
+and Sendler, W. (eds) *Bootstrapping and Related Techniques*, pp.
+79–85. Springer, Berlin.
+
+Torgerson, W. S. (1958). *Theory and Methods of Scaling*. Wiley, New
+York.
+
+Underwood, A. J. (1997). *Experiments in Ecology: Their Logical Design
+and Interpretation Using Analysis of Variance*. Cambridge University
+Press, Cambridge.
+
+Warwick, R. M., Clarke, K. R. and Gee, J. M. (1990). The effect of
+disturbance by soldier crabs *Mictyris platycheles* H. Milne Edwards
+on meiobenthic community structure. *Journal of Experimental Marine
+Biology and Ecology* **135**, 19–33.
+
+Weiszfeld, E. (1937). Sur le point pour lequel la somme des distances
+de *n* points donnés est minimum. *Tôhoku Mathematical Journal* **43**,
+355–386.

@@ -1,0 +1,11 @@
+^LICENSE\.md$
+^\.Rproj\.user$
+^\.git$
+^\.gitignore$
+^.*\.Rproj$
+^README\.Rmd$
+^README\.md$
+^\.github$
+^data-raw$
+^inst/extdata/\.DS_Store$
+^.*\.DS_Store$

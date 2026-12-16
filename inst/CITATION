@@ -1,0 +1,13 @@
+bibentry(
+  bibtype = "Manual",
+  title = "permanovaR: Expected-Mean-Squares PERMANOVA and Related Distance-Based Methods",
+  author = person(given = c("Miguel", "G."), family = "Matias"),
+  year = "2026",
+  note = sprintf("R package version %s", meta$Version),
+  url = "https://github.com/miguelmatias/permanovaR",
+  textVersion = paste0(
+    "Matias MG (2026) permanovaR: Expected-Mean-Squares PERMANOVA and ",
+    "Related Distance-Based Methods. R package version ", meta$Version, ". ",
+    "https://github.com/miguelmatias/permanovaR"
+  )
+)
